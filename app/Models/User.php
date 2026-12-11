@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Models;
 
 use Filament\Models\Contracts\FilamentUser;
@@ -36,7 +37,7 @@ class User extends Authenticatable implements FilamentUser
         return (bool) $this->is_admin;
     }
 
-    public function carItems()
+    public function cartItems()
     {
         return $this->hasMany(CartItem::class);
     }
@@ -44,5 +45,15 @@ class User extends Authenticatable implements FilamentUser
     public function orders()
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function analytics()
+    {
+        return $this->hasMany(Analytic::class);
+    }
+
+    public function cartCount(): int
+    {
+        return (int) $this->cartItems()->sum('quantity');
     }
 }

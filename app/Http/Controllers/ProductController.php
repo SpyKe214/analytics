@@ -2,26 +2,29 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
 use App\Models\Analytic;
-use App\Models\ExceptionLog;
+use App\Models\Category;
+use App\Models\Product;
 use Illuminate\Http\Request;
 
 class ProductController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ?Category $category = null)
     {
         try {
-            $query = Product::query();
+            $query = Product::with('category');
+
+            $slug = $category?->slug ?? $request->input('category');
+            $selected = $slug ? Category::where('slug', $slug)->first() : null;
 
             if ($request->filled('search')) {
                 $query->where('name', 'like', '%' . $request->search . '%');
                 Analytic::track('product_searched', null, ['term' => $request->search]);
             }
 
-            if ($request->filled('category')) {
-                $query->where('category', $request->category);
-                Analytic::track('category_filtered', null, ['category' => $request->category]);
+            if ($selected) {
+                $query->where('category_id', $selected->id);
+                Analytic::track('category_filtered', null, ['category_id' => $selected->id, 'category' => $selected->name]);
             }
 
             if ($request->filled('max_price')) {
@@ -29,25 +32,36 @@ class ProductController extends Controller
                 Analytic::track('price_filtered', null, ['max_price' => $request->max_price]);
             }
 
-            $products = $query->get();
-            $categories = Product::select('category')->distinct()->pluck('category');
+            $products = $query->orderBy('name')->get();
+            $categories = Category::withCount('products')->orderBy('name')->get();
 
-            return view('products.index', compact('products', 'categories'));
+            return view('products.index', compact('products', 'categories', 'selected'));
         } catch (\Throwable $e) {
-            ExceptionLog::record('ProductController@index', $e);
-            return view('products.index', ['products' => collect(), 'categories' => collect()])
-                ->with('error', 'Error al cargar el catálogo.');
+            report($e);
+            session()->now('error', 'Error al cargar el catálogo.');
+
+            return view('products.index', [
+                'products'   => collect(),
+                'categories' => collect(),
+                'selected'   => null,
+            ]);
         }
     }
 
     public function show(Product $product)
     {
         try {
+            $product->load('category');
             Analytic::track('product_viewed', $product->id, ['name' => $product->name]);
 
-            return view('products.show', compact('product'));
+            $related = Product::where('category_id', $product->category_id)
+                ->where('id', '!=', $product->id)
+                ->take(3)
+                ->get();
+
+            return view('products.show', compact('product', 'related'));
         } catch (\Throwable $e) {
-            ExceptionLog::record('ProductController@show', $e);
+            report($e);
             return redirect()->route('products.index')->with('error', 'Producto no disponible.');
         }
     }

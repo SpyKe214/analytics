@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Analytic;
 use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\Analytic;
-use App\Models\ExceptionLog;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -18,8 +17,8 @@ class OrderController extends Controller
             $orders = Order::with('items.product')->where('user_id', Auth::id())->latest()->get();
             return view('orders.index', compact('orders'));
         } catch (\Throwable $e) {
-            ExceptionLog::record('OrderController@index', $e);
-            return back()->with('error', 'Error al cargar tus pedidos.');
+            report($e);
+            return redirect()->route('products.index')->with('error', 'Error al cargar tus pedidos.');
         }
     }
 
@@ -32,8 +31,14 @@ class OrderController extends Controller
                 return back()->with('error', 'Tu carrito está vacío.');
             }
 
+            foreach ($items as $item) {
+                if ($item->product->stock < $item->quantity) {
+                    return back()->with('error', "Stock insuficiente para {$item->product->name} (quedan {$item->product->stock}).");
+                }
+            }
+
             DB::transaction(function () use ($items) {
-                $total = $items->sum(fn($i) => $i->product->price * $i->quantity);
+                $total = $items->sum(fn ($i) => $i->product->price * $i->quantity);
 
                 $order = Order::create([
                     'user_id' => Auth::id(),
@@ -42,10 +47,6 @@ class OrderController extends Controller
                 ]);
 
                 foreach ($items as $item) {
-                    if ($item->product->stock < $item->quantity) {
-                        throw new \Exception("Stock insuficiente para {$item->product->name}");
-                    }
-
                     OrderItem::create([
                         'order_id'   => $order->id,
                         'product_id' => $item->product_id,
@@ -68,15 +69,15 @@ class OrderController extends Controller
 
             return redirect()->route('orders.index')->with('success', '¡Compra realizada con éxito!');
         } catch (\Throwable $e) {
-            ExceptionLog::record('OrderController@checkout', $e);
-            return back()->with('error', 'Error en la compra: ' . $e->getMessage());
+            report($e);
+            return back()->with('error', 'No se pudo completar la compra.');
         }
     }
 
     public function cancel(Order $order)
     {
         try {
-            if ($order->user_id !== Auth::id()) {
+            if ((int) $order->user_id !== (int) Auth::id()) {
                 return back()->with('error', 'No tienes permiso para cancelar este pedido.');
             }
 
@@ -86,7 +87,7 @@ class OrderController extends Controller
 
             DB::transaction(function () use ($order) {
                 foreach ($order->items as $item) {
-                    $item->product->increment('stock', $item->quantity);
+                    $item->product?->increment('stock', $item->quantity);
                 }
 
                 $order->update(['status' => 'cancelado']);
@@ -99,7 +100,7 @@ class OrderController extends Controller
 
             return back()->with('success', 'Pedido #' . $order->id . ' cancelado y stock restaurado.');
         } catch (\Throwable $e) {
-            ExceptionLog::record('OrderController@cancel', $e);
+            report($e);
             return back()->with('error', 'Error al cancelar el pedido.');
         }
     }

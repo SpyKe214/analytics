@@ -7,6 +7,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\OrderController;
 
 Route::get('/', [ProductController::class, 'index'])->name('products.index');
+Route::get('/categorias/{category}', [ProductController::class, 'index'])->name('categories.show');
 Route::get('/products/{product}', [ProductController::class, 'show'])->name('products.show');
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -22,7 +23,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
     Route::post('/cart/add/{product}', [CartController::class, 'add'])->name('cart.add');
+    Route::patch('/cart/{cartItem}', [CartController::class, 'update'])->name('cart.update');
     Route::delete('/cart/{cartItem}', [CartController::class, 'remove'])->name('cart.remove');
+    Route::delete('/cart', [CartController::class, 'clear'])->name('cart.clear');
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::post('/checkout', [OrderController::class, 'checkout'])->name('checkout');

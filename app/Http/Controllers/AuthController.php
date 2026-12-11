@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\Analytic;
-use App\Models\ExceptionLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -46,7 +45,7 @@ class AuthController extends Controller
 
             return redirect()->route('products.index')->with('success', 'Cuenta creada correctamente.');
         } catch (\Throwable $e) {
-            ExceptionLog::record('AuthController@register', $e);
+            report($e);
             return back()->with('error', 'Error al crear la cuenta.');
         }
     }
@@ -66,7 +65,7 @@ class AuthController extends Controller
             }
             return back()->with('error', 'Credenciales incorrectas.');
         } catch (\Throwable $e) {
-            ExceptionLog::record('AuthController@login', $e);
+            report($e);
             return back()->with('error', 'Error interno al iniciar sesión.');
         }
     }
@@ -103,7 +102,7 @@ class AuthController extends Controller
 
             return back()->with('success', 'Datos actualizados correctamente.');
         } catch (\Throwable $e) {
-            ExceptionLog::record('AuthController@updateProfile', $e);
+            report($e);
             return back()->with('error', 'No se pudieron actualizar los datos.');
         }
     }
@@ -120,7 +119,7 @@ class AuthController extends Controller
 
             return redirect()->route('products.index')->with('success', 'Cuenta eliminada permanentemente.');
         } catch (\Throwable $e) {
-            ExceptionLog::record('AuthController@deleteAccount', $e);
+            report($e);
             return back()->with('error', 'Error al eliminar la cuenta.');
         }
     }

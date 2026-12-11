@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::create('products', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('category_id')->nullable()->constrained()->nullOnDelete();
             $table->string('name');
             $table->text('description');
             $table->decimal('price', 8, 2);
-            $table->string('category');
             $table->integer('stock')->default(10);
             $table->string('image')->nullable();
             $table->timestamps();
